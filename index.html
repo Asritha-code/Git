@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Semantic model metadata check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #14232b; --ink-2: #4b5e66; --paper: #f2f5f4; --panel: #ffffff; --line: #d2dad8;
+  --accent: #1f5f6b; --accent-ink: #ffffff; --good: #1c7c4d; --warn: #9a5b06; --bad: #b3261e;
+  --track: #e3e9e7; --wash-bad: #fbeeed; --serif: 'Spectral', Georgia, 'Times New Roman', serif;
+  --sans: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #e5eeee; --ink-2: #9db0b5; --paper: #0e191e; --panel: #15242b; --line: #29404a;
+    --accent: #6cc3d1; --accent-ink: #0e191e; --good: #5fcf95; --warn: #e5a650; --bad: #ff8078;
+    --track: #223640; --wash-bad: #2a1a1c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #e5eeee; --ink-2: #9db0b5; --paper: #0e191e; --panel: #15242b; --line: #29404a;
+  --accent: #6cc3d1; --accent-ink: #0e191e; --good: #5fcf95; --warn: #e5a650; --bad: #ff8078;
+  --track: #223640; --wash-bad: #2a1a1c; color-scheme: dark;
+}
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 40px 20px 64px; }
+h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+.lede { margin: 0 0 28px; max-width: 62ch; color: var(--ink-2); font-size: 18px; }
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px 24px; background: var(--panel); transition: border-color .15s, background .15s; }
+.drop.over { border-color: var(--accent); background: var(--track); }
+.drop p { margin: 0 0 16px; font-size: 18px; font-weight: 500; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+button { font: inherit; cursor: pointer; border-radius: 8px; padding: 10px 16px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:hover { filter: brightness(0.96); }
+button:focus-visible, summary:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fine { margin: 14px 0 0; font-size: 14px; color: var(--ink-2); }
+details { margin-top: 18px; }
+summary { cursor: pointer; font-weight: 500; }
+details ol { margin: 10px 0 0; padding-left: 22px; color: var(--ink-2); }
+details li { margin-bottom: 6px; }
+details p.note { margin: 10px 0 0; color: var(--ink-2); font-size: 14px; max-width: 72ch; }
+pre { margin: 10px 0 0; padding: 12px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font: 13px/1.55 ui-monospace, Consolas, monospace; }
+#msg { margin: 16px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--wash-bad); border-left: 4px solid var(--bad); }
+
+.cert { margin-top: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px 24px; }
+.cert:focus { outline: none; }
+.pick { margin: 0 0 18px; font-size: 14px; }
+.pick select { margin-left: 8px; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.kicker { margin: 0 0 4px; color: var(--ink-2); font-size: 14px; }
+.verdict { font-family: var(--serif); font-weight: 600; font-size: clamp(32px, 6vw, 50px); line-height: 1.08; margin: 0 0 6px; }
+.verdict.ok { color: var(--good); } .verdict.warn { color: var(--warn); } .verdict.bad { color: var(--bad); }
+.next { margin: 12px 0 6px; font-size: 18px; max-width: 56ch; }
+.why { margin: 0 0 24px; color: var(--ink-2); font-size: 15px; }
+h3 { font-size: 16px; font-weight: 600; margin: 28px 0 8px; }
+.lead { margin: 0 0 14px; color: var(--ink-2); font-size: 14px; max-width: 72ch; }
+dl.found { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 8px 16px; margin: 0; font-size: 15px; }
+dl.found dt { color: var(--ink-2); }
+dl.found dd { margin: 0; overflow-wrap: anywhere; }
+dl.found dd .src { display: block; color: var(--ink-2); font-size: 13px; }
+dl.found dd.none { color: var(--bad); font-weight: 500; }
+.covrow { margin-bottom: 8px; }
+.covtop { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+.covtop .n { font-family: var(--serif); font-size: 22px; font-weight: 600; }
+.gauge { position: relative; height: 14px; border-radius: 7px; background: var(--track); margin: 6px 0 28px; }
+.gauge.flat { margin-bottom: 14px; }
+.gauge .fill { position: absolute; inset: 0 auto 0 0; border-radius: 7px; }
+.gauge .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink-2); }
+.gauge .tick span { position: absolute; top: 24px; transform: translateX(-50%); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.filters button { padding: 6px 12px; font-size: 14px; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.scroll { overflow-x: auto; }
+.scroll.tall { max-height: 460px; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+th { text-align: left; font-weight: 600; color: var(--ink-2); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--panel); position: sticky; top: 0; }
+td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+td.sev { font-weight: 600; white-space: nowrap; }
+td.sev.High { color: var(--bad); } td.sev.Medium { color: var(--warn); }
+textarea { width: 100%; min-height: 180px; margin-top: 10px; padding: 10px; font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; }
+.how p { margin: 8px 0 0; color: var(--ink-2); font-size: 14px; max-width: 72ch; }
+.how strong { color: var(--ink); }
+.limits { margin-top: 26px; font-size: 14px; color: var(--ink-2); max-width: 72ch; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 560px) { .cert { padding: 22px 16px; } dl.found { grid-template-columns: 1fr; gap: 2px 0; } dl.found dd { margin-bottom: 10px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Is your semantic model documented well enough to trust?</h1>
+  <p class="lede">Drop a Power BI project (.pbip) folder. The page reads the owner and tags from the files themselves, runs the same six checks as the Databricks assessment, and gives a grade with the reason for every finding.</p>
+
+  <section class="drop" id="drop" aria-label="Upload a project">
+    <p>Drop your .pbip project folder here</p>
+    <div class="row">
+      <button type="button" class="primary" id="pickFolder">Choose project folder</button>
+      <button type="button" id="sample">Try a sample model</button>
+    </div>
+    <p class="fine">The check runs in your browser. Nothing is uploaded, and your model is never changed.</p>
+    <input class="visually-hidden" type="file" id="folderIn" webkitdirectory multiple tabindex="-1" aria-hidden="true">
+    <details>
+      <summary>How do I get a .pbip project?</summary>
+      <ol>
+        <li>In Power BI Desktop, open the model and choose File, then Save as, then Power BI Project (.pbip).</li>
+        <li>Choose the whole project folder here, or just the folder that ends in .SemanticModel.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Where do the owner and tags come from?</summary>
+      <p class="note">Power BI has no tags like Databricks, but a model can carry annotations, which work the same way. The page reads these from the model (and its tables). Add them in Tabular Editor under Model, Annotations, or by hand in <code>definition/model.tmdl</code>:</p>
+<pre>model Model
+	annotation Owner = priya.nair@company.com
+	annotation Steward = data-stewards@company.com
+	annotation Domain = Sales
+	annotation SensitivityLabel = Internal
+	annotation data_product = 1</pre>
+      <p class="note">An annotation named <code>data_product</code> with the value 1 (or <code>Endorsement</code> set to Certified or Master data) makes the model a data product, which gets the strict check. Nothing is read from the Power BI service, so anything not written in the files shows as not found.</p>
+    </details>
+    <div id="msg" role="alert" hidden></div>
+  </section>
+
+  <div id="result" aria-live="polite"></div>
+</main>
+
+<script>
+/* =====================================================================
+   Engine. Mirrors the Databricks assessment design:
+   collect facts -> route by the data_product tag -> six checks -> score -> next step.
+   Everything is read from the project files. Deterministic: no AI, no randomness.
+
+   Databricks            Power BI
+   ------------------    -------------------------------------------------
+   tags                  annotations on the model and its tables
+   data_product tag      annotation data_product = 1 (or Endorsement = Certified / Master data)
+   owner tags            annotation Owner (and Steward)
+   column / table        columns, measures and tables of the model
+   comment               the /// description above each object
+   primary / foreign     key column flag, relationships
+   view definition       measure DAX
+   ===================================================================== */
+(function (root) {
+  'use strict';
+
+  /* ---- everything an organisation might want to change is here ---- */
+  const DEFAULT_CFG = {
+    lower: 0.6, upper: 0.9,                                   // coverage limits for the standard check
+    domains: {},                                              // e.g. { Finance: { lower: 0.8, upper: 0.95 } }
+    minLen: { table: 15, measure: 15, column: 8 },            // shortest real description
+    selfExplanatory: ['id', 'date', 'year', 'month', 'month name', 'month number', 'quarter', 'day', 'day name', 'day of week', 'week', 'year month'],
+    thoroughEndorsements: ['certified', 'master data'],
+    normalRules: ['D1', 'D2', 'D3', 'O1', 'T1'],              // standard check: description, ownership, required tags
+    tagKeys: {                                                // annotation names that count (case, spaces, _ and - are ignored)
+      owner: ['owner', 'dataowner', 'businessowner', 'modelowner', 'productowner', 'owneremail'],
+      steward: ['steward', 'datasteward', 'stewardemail'],
+      dataProduct: ['dataproduct', 'isdataproduct'],
+      endorsement: ['endorsement', 'endorsementstatus'],
+      domain: ['domain', 'businessdomain'],
+      label: ['sensitivitylabel', 'sensitivity', 'classification'],
+      doNotAsk: ['donotask']
+    },
+    requiredTags: ['domain', 'label'],                        // the tags every model must carry (T1)
+    vocabulary: {                                             // approved values (T2); add e.g. label: ['public','internal','confidential']
+      dataProduct: ['0', '1', 'true', 'false', 'yes', 'no'],
+      endorsement: ['none', 'promoted', 'certified', 'master data']
+    }
+  };
+  const TAG_LABEL = { owner: 'Owner', steward: 'Steward', dataProduct: 'data_product', endorsement: 'Endorsement', domain: 'Domain', label: 'Sensitivity label' };
+  const PLACEHOLDERS = new Set(['tbd', 'tba', 'todo', 'to do', 'n/a', 'na', 'none', 'null', 'test', 'testing', 'xxx', '...', '-', 'description', 'desc', 'wip', 'fixme', 'placeholder', 'lorem ipsum']);
+  const BAD_TAG_VALUES = new Set(['', 'tbd', 'tba', 'todo', 'n/a', 'na', 'none', 'null', 'unknown', 'unassigned', 'test', 'xxx', '-', '...']);
+  const GRAIN_WORDS = /one row per|each row|grain|row per|per row|one record per/i;
+  const RULE_ORDER = ['D1', 'D2', 'D3', 'K1', 'K2', 'R1', 'R2', 'O1', 'O2', 'T1', 'T2', 'V1', 'V2'];
+  const CHECK_OF = { D1: 'Description', D2: 'Description', D3: 'Description', K1: 'Keys and grain', K2: 'Keys and grain', R1: 'Relationships', R2: 'Relationships', O1: 'Ownership', O2: 'Ownership', T1: 'Tags', T2: 'Tags', V1: 'Definitions', V2: 'Definitions' };
+
+  /* ---------- 1. read the model (TMSL JSON shape) ---------- */
+  const txt = (v) => (v == null ? '' : Array.isArray(v) ? v.join('\n') : String(v));
+  const keyNorm = (k) => String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const SYSTEM_TAG = /^(PBI_|PBIDesktop|TabularEditor_|__|SummarizationSetBy|UnderlyingDateTimeDataType|Sort|Format|ChangedProperty)/i;
+
+  function collectTmsl(data) {
+    const m = data.model || data;
+    const tags = [];
+    (m.annotations || []).forEach((a) => tags.push({ scope: 'model', table: '', key: a.name, value: txt(a.value) }));
+    const tables = (m.tables || []).map((t) => {
+      (t.annotations || []).forEach((a) => tags.push({ scope: 'table', table: t.name || '', key: a.name, value: txt(a.value) }));
+      return {
+        name: t.name || '', description: txt(t.description), hidden: !!t.isHidden,
+        autoDate: /^(LocalDateTable_|DateTableTemplate_)/.test(t.name || ''),
+        columns: (t.columns || []).filter((c) => c.type !== 'rowNumber').map((c) => ({ name: c.name || '', description: txt(c.description), hidden: !!c.isHidden, isKey: !!c.isKey })),
+        measures: (t.measures || []).map((x) => ({ name: x.name || '', description: txt(x.description), expression: txt(x.expression), hidden: !!x.isHidden }))
+      };
+    });
+    const relationships = (m.relationships || []).map((r) => ({ fromTable: r.fromTable, fromColumn: r.fromColumn, toTable: r.toTable, toColumn: r.toColumn }));
+    return { name: data.name || m.name || 'model', tables, relationships, tags };
+  }
+
+  /* ---------- TMDL parser (.pbip projects) ----------
+     Descriptions are the /// lines above an object. Handles quoted names, fenced ``` DAX,
+     multi-line expressions, annotations and the relationships file. */
+  const TMDL_OBJECTS = new Set(['table', 'column', 'measure', 'hierarchy', 'level', 'partition', 'calculationGroup', 'calculationItem', 'role', 'tablePermission', 'relationship', 'annotation', 'cultureInfo', 'perspective', 'expression', 'dataSource', 'model', 'database', 'queryGroup', 'function', 'extendedProperty']);
+  const HDR = /^(\w+)(?:\s+('(?:[^']|'')*'|[^\s=]+))?\s*(?:=\s*(.*))?$/;
+  const unq = (v) => {
+    v = (v || '').trim();
+    if (v.length >= 2 && v[0] === v[v.length - 1] && (v[0] === "'" || v[0] === '"')) return v.slice(1, -1).replace(/''/g, "'");
+    return v;
+  };
+  const lvl = (raw) => { const ws = raw.match(/^[\t ]*/)[0]; return (ws.match(/\t/g) || []).length + Math.floor(ws.replace(/\t/g, '').length / 4); };
+
+  function readExpr(lines, i, rest, minLevel) {
+    if (rest.startsWith('```')) {
+      const body = rest.slice(3);
+      if (body.includes('```')) return [body.split('```')[0].trim(), i];
+      const buf = body.trim() ? [body] : [];
+      while (i < lines.length) {
+        const ln = lines[i++];
+        if (ln.includes('```')) { const pre = ln.split('```')[0]; if (pre.trim()) buf.push(pre); break; }
+        buf.push(ln);
+      }
+      return [buf.map((x) => x.trim()).join('\n').trim(), i];
+    }
+    const buf = rest ? [rest] : [];
+    while (i < lines.length) {
+      const ln = lines[i];
+      if (!ln.trim()) {
+        let j = i;
+        while (j < lines.length && !lines[j].trim()) j++;
+        if (j < lines.length && lvl(lines[j]) >= minLevel) { i = j; continue; }
+        break;
+      }
+      if (lvl(ln) >= minLevel) { buf.push(ln.trim()); i++; } else break;
+    }
+    return [buf.join('\n').trim(), i];
+  }
+
+  function parseTmdl(text) {
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+    const root = { kw: '', name: '', expr: null, props: {}, children: [], doc: [] };
+    const stack = [[-1, root]];
+    let doc = [], i = 0;
+    while (i < lines.length) {
+      const raw = lines[i++], st = raw.trim();
+      if (!st) { doc = []; continue; }
+      if (st.startsWith('///')) { doc.push(st.slice(3).trim()); continue; }
+      if (st.startsWith('//')) continue;
+      const level = lvl(raw);
+      while (stack.length && stack[stack.length - 1][0] >= level) stack.pop();
+      const parent = stack[stack.length - 1][1];
+      const word = (st.match(/^\w+/) || [''])[0];
+      const after = st.slice(word.length).trimStart();
+      if (word === 'ref') { doc = []; continue; }
+      if (TMDL_OBJECTS.has(word) && !after.startsWith(':')) {
+        const m = HDR.exec(st);
+        let name, rest;
+        if (m) { name = unq(m[2]); rest = m[3] !== undefined ? m[3] : null; }
+        else { const idx = after.indexOf('='); name = unq(idx < 0 ? after : after.slice(0, idx)); rest = idx < 0 ? null : after.slice(idx + 1).trim(); }
+        let expr = null;
+        if (rest !== null) { const r = readExpr(lines, i, rest.trim(), level + 2); expr = r[0]; i = r[1]; }
+        const node = { kw: word, name, expr, props: {}, children: [], doc };
+        parent.children.push(node);
+        stack.push([level, node]);
+      } else {
+        const mp = /^(\w+)\s*:\s*(.*)$/.exec(st), me = /^(\w+)\s*=\s*(.*)$/.exec(st);
+        if (mp) parent.props[mp[1]] = unq(mp[2]);
+        else if (me) { const r = readExpr(lines, i, me[2].trim(), level + 1); parent.props[me[1]] = r[0]; i = r[1]; }
+        else if (/^\w+$/.test(st)) parent.props[st] = 'true';
+      }
+      doc = [];
+    }
+    return root.children;
+  }
+
+  const flag = (p, k) => k in p && p[k].trim().toLowerCase() !== 'false';
+  const descOf = (n) => n.doc.join('\n') || n.props.description || '';
+  const annots = (n) => n.children.filter((c) => c.kw === 'annotation').map((c) => ({ name: c.name, value: unq(c.expr || '') }));
+  const refOf = (s) => { const m = /^('(?:[^']|'')*'|[^.]+)\.('(?:[^']|'')*'|.+)$/.exec((s || '').trim()); return m ? [unq(m[1]), unq(m[2])] : ['', unq(s)]; };
+
+  function tmdlToTmsl(nodes, fallbackName) {
+    const tables = [], relationships = [], modelAnnotations = [];
+    let name = fallbackName;
+    nodes.forEach((n) => {
+      if (n.kw === 'database' && n.name) { name = n.name; }
+      else if (n.kw === 'model') { annots(n).forEach((a) => modelAnnotations.push(a)); }
+      else if (n.kw === 'table') {
+        const t = { name: n.name, description: descOf(n), isHidden: flag(n.props, 'isHidden'), annotations: annots(n), columns: [], measures: [] };
+        n.children.forEach((c) => {
+          if (c.kw === 'column') t.columns.push({ name: c.name, description: descOf(c), isHidden: flag(c.props, 'isHidden'), isKey: flag(c.props, 'isKey'), type: c.expr !== null ? 'calculated' : (c.props.type || 'data') });
+          else if (c.kw === 'measure') t.measures.push({ name: c.name, description: descOf(c), expression: c.expr || '', isHidden: flag(c.props, 'isHidden') });
+        });
+        tables.push(t);
+      } else if (n.kw === 'relationship') {
+        const p = n.props, a = refOf(p.fromColumn), b = refOf(p.toColumn);
+        relationships.push({ fromTable: a[0], fromColumn: a[1], toTable: b[0], toColumn: b[1] });
+      }
+    });
+    return { name, model: { tables, relationships, annotations: modelAnnotations } };
+  }
+
+  /* files = [{path, text}] from the chosen project folder. Handles a project folder, its
+     .SemanticModel folder or just the definition folder. The older layout (model.bim inside
+     the .SemanticModel folder) works too. */
+  function loadModels(files) {
+    const groups = {};
+    files.forEach((f) => {
+      const parts = f.path.split('/');
+      const k = parts.findIndex((p) => /\.SemanticModel$/i.test(p));
+      const key = k >= 0 ? parts.slice(0, k + 1).join('/') : (parts.length > 1 ? parts[0] : '');
+      (groups[key] = groups[key] || []).push(f);
+    });
+    const models = [];
+    Object.keys(groups).sort().forEach((key) => {
+      const list = groups[key];
+      const label = (key.split('/').pop() || 'model').replace(/\.SemanticModel$/i, '');
+      let tmsl = null;
+      const tm = list.filter((f) => /\.tmdl$/i.test(f.path) && f.text).sort((a, b) => a.path.localeCompare(b.path));
+      if (tm.length) {
+        let nodes = [];
+        tm.forEach((f) => { nodes = nodes.concat(parseTmdl(f.text)); });
+        const c = tmdlToTmsl(nodes, label);
+        if (c.model.tables.length) tmsl = c;
+      }
+      if (!tmsl) {
+        list.filter((f) => /(^|\/)model\.bim$/i.test(f.path) && f.text).some((f) => {
+          try {
+            const j = JSON.parse(f.text.replace(/^\uFEFF/, ''));
+            if ((j.model && j.model.tables) || j.tables) { j.name = j.name || label; tmsl = j; return true; }
+          } catch (e) { /* not a model file */ }
+          return false;
+        });
+      }
+      if (tmsl) models.push({ label: /\.SemanticModel$/i.test(key) ? label : (tmsl.name && tmsl.name !== 'model' ? tmsl.name : label), tmsl });
+    });
+    return models;
+  }
+
+  /* ---------- 2. facts read from the tags ---------- */
+  const visibleTables = (fact) => fact.tables.filter((t) => !t.hidden && !t.autoDate);
+
+  /* One tag value for the whole model: the model-level annotation, or, if there is none, a value that
+     every visible table carries. Returns null when the tag is not there. */
+  function resolveTag(fact, aliases) {
+    const set = new Set(aliases);
+    const hit = (t) => set.has(keyNorm(t.key));
+    const m = fact.tags.find((t) => t.scope === 'model' && hit(t));
+    if (m) return { value: m.value.trim(), where: "annotation '" + m.key + "' on the model" };
+    const vt = visibleTables(fact);
+    if (vt.length) {
+      const per = vt.map((t) => fact.tags.find((x) => x.scope === 'table' && x.table === t.name && hit(x)));
+      if (per.every(Boolean)) return { value: per[0].value.trim(), where: "annotation '" + per[0].key + "' on every table" };
+    }
+    return null;
+  }
+
+  function readFacts(fact, cfg) {
+    const get = (k) => resolveTag(fact, cfg.tagKeys[k]);
+    const f = { owner: get('owner'), steward: get('steward'), dataProduct: get('dataProduct'), endorsement: get('endorsement'), domain: get('domain'), label: get('label'), doNotAsk: get('doNotAsk') };
+    const dp = f.dataProduct && ['1', 'true', 'yes', 'y'].includes(f.dataProduct.value.toLowerCase());
+    const en = f.endorsement && cfg.thoroughEndorsements.includes(f.endorsement.value.toLowerCase());
+    f.isDataProduct = !!(dp || en);
+    f.routeReason = dp ? "tag data_product = " + f.dataProduct.value : en ? "tag Endorsement = " + f.endorsement.value : 'no data_product tag set to 1';
+    f.skipAsk = !!(f.doNotAsk && ['1', 'true', 'yes', 'y'].includes(f.doNotAsk.value.toLowerCase()));
+    return f;
+  }
+
+  /* ---------- 3. rules ---------- */
+  const normText = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  function placeholderReason(text, name, minLen) {
+    const t = (text || '').trim();
+    if (!t) return 'no description';
+    const low = t.toLowerCase().replace(/\.+$/, '');
+    if (PLACEHOLDERS.has(low) || low.startsWith('tbd') || low.startsWith('todo')) return "placeholder text '" + t + "'";
+    if (normText(t) === normText(name)) return 'description only repeats the name';
+    if (t.length < minLen) return 'too short (' + t.length + ' characters)';
+    return null;
+  }
+  const F = (id, title, result, severity, reason, extra) => Object.assign({ id, check: CHECK_OF[id], title, result, severity, reason, objects: [], coverageRule: false }, extra || {});
+
+  function descRule(kind, id, cfg, fact) {
+    const title = 'Every visible ' + kind + ' has a real description';
+    const selfx = new Set(cfg.selfExplanatory.map((s) => s.toLowerCase()));
+    const items = [];
+    visibleTables(fact).forEach((t) => {
+      if (kind === 'table') items.push([t.name, t.name, t.description]);
+      else if (kind === 'measure') t.measures.filter((m) => !m.hidden).forEach((m) => items.push([t.name, m.name, m.description]));
+      else t.columns.filter((c) => !c.hidden).forEach((c) => items.push([t.name, c.name, c.description]));
+    });
+    const objects = [];
+    let missing = 0;
+    items.forEach(([table, name, desc]) => {
+      if (kind === 'column' && selfx.has(name.toLowerCase())) { objects.push({ kind, table, name, status: 'Not applicable', reason: 'self-explanatory list', text: desc }); return; }
+      const why = placeholderReason(desc, name, cfg.minLen[kind]);
+      objects.push({ kind, table, name, status: why ? 'Missing' : 'Complete', reason: why || '', text: desc });
+      if (why) missing++;
+    });
+    const n = objects.filter((o) => o.status !== 'Not applicable').length;
+    if (n === 0) return F(id, title, 'not_applicable', 'Major', 'No visible ' + kind + 's to assess', { objects, coverageRule: true });
+    return F(id, title, missing ? 'fail' : 'pass', 'Major', missing ? missing + ' of ' + n + ' ' + kind + 's lack a real description' : 'All ' + n + ' ' + kind + 's described', { objects, coverageRule: true });
+  }
+
+  const tagOk = (t) => t && !BAD_TAG_VALUES.has(t.value.trim().toLowerCase());
+
+  const RULE_FUNCS = {
+    /* Check 1: Description */
+    D1: (f, c) => descRule('table', 'D1', c, f),
+    D2: (f, c) => descRule('measure', 'D2', c, f),
+    D3: (f, c) => descRule('column', 'D3', c, f),
+    /* Check 2: Keys and grain */
+    K1: (f) => {
+      const one = new Set(f.relationships.map((r) => r.toTable));
+      const miss = visibleTables(f).filter((x) => one.has(x.name) && !x.columns.some((c) => c.isKey)).map((x) => x.name);
+      return F('K1', 'Lookup (one-side) tables declare a key column', miss.length ? 'fail' : 'pass', 'Minor', miss.length ? 'No key column on: ' + miss.join(', ') : (one.size ? 'OK' : 'No lookup tables found'));
+    },
+    K2: (f) => {
+      const to = new Set(f.relationships.map((r) => r.toTable));
+      const manyOnly = new Set(f.relationships.map((r) => r.fromTable).filter((x) => !to.has(x)));
+      const miss = visibleTables(f).filter((x) => manyOnly.has(x.name) && !GRAIN_WORDS.test(x.description || '')).map((x) => x.name);
+      return F('K2', 'Fact tables state their grain', miss.length ? 'fail' : 'pass', 'Minor', miss.length ? "No grain statement (for example 'one row per ...') on: " + miss.join(', ') : 'OK');
+    },
+    /* Check 3: Relationships */
+    R1: (f) => {
+      const t = 'Model has relationships', data = visibleTables(f).filter((x) => x.columns.length);
+      if (data.length < 2) return F('R1', t, 'not_applicable', 'Major', 'Fewer than two data tables');
+      return f.relationships.length ? F('R1', t, 'pass', 'Major', f.relationships.length + ' relationships') : F('R1', t, 'fail', 'Major', data.length + ' tables and no relationships');
+    },
+    R2: (f) => {
+      const t = 'Every visible data table is related', data = visibleTables(f).filter((x) => x.columns.length);
+      if (data.length < 2 || !f.relationships.length) return F('R2', t, 'not_applicable', 'Minor', 'Not applicable');
+      const linked = new Set(); f.relationships.forEach((r) => { linked.add(r.fromTable); linked.add(r.toTable); });
+      const orph = data.filter((x) => !linked.has(x.name)).map((x) => x.name);
+      return F('R2', t, orph.length ? 'fail' : 'pass', 'Minor', orph.length ? 'Unrelated tables: ' + orph.join(', ') : 'All related');
+    },
+    /* Check 4: Ownership */
+    O1: (f, c, facts) => {
+      const t = 'Owner tag is set to a real person or group', o = facts.owner;
+      if (!o) return F('O1', t, 'fail', 'Major', "No owner tag found. Add an annotation named Owner to the model.");
+      if (!tagOk(o)) return F('O1', t, 'fail', 'Major', "Owner tag is '" + o.value + "', which is a placeholder");
+      return F('O1', t, 'pass', 'Major', 'Owner is ' + o.value + ' (from ' + o.where + '). Whether this person is still active is not checked here.');
+    },
+    O2: (f, c, facts) => {
+      const t = 'Steward tag is set', s = facts.steward;
+      if (!s) return F('O2', t, 'fail', 'Minor', 'No steward tag found. Add an annotation named Steward to the model.');
+      if (!tagOk(s)) return F('O2', t, 'fail', 'Minor', "Steward tag is '" + s.value + "', which is a placeholder");
+      return F('O2', t, 'pass', 'Minor', 'Steward is ' + s.value);
+    },
+    /* Check 5: Tags */
+    T1: (f, c, facts) => {
+      const t = 'Required tags are present', miss = [], have = [];
+      c.requiredTags.forEach((k) => { (tagOk(facts[k]) ? have : miss).push(TAG_LABEL[k] || k); });
+      return F('T1', t, miss.length ? 'fail' : 'pass', 'Major', miss.length ? 'Missing or placeholder: ' + miss.join(', ') : 'All present: ' + have.join(', '));
+    },
+    T2: (f, c, facts) => {
+      const t = 'Tag values come from the approved list', bad = [], checked = [];
+      Object.keys(c.vocabulary).forEach((k) => {
+        const v = facts[k];
+        if (!v) return;
+        checked.push(TAG_LABEL[k] || k);
+        if (!c.vocabulary[k].includes(v.value.toLowerCase())) bad.push((TAG_LABEL[k] || k) + " = '" + v.value + "'");
+      });
+      if (!checked.length) return F('T2', t, 'not_applicable', 'Minor', 'No tag with an approved list was found');
+      return F('T2', t, bad.length ? 'fail' : 'pass', 'Minor', bad.length ? 'Not in the approved list: ' + bad.join('; ') : 'Checked: ' + checked.join(', '));
+    },
+    /* Check 6: Definitions */
+    V1: (f) => {
+      const ms = []; f.tables.forEach((t) => t.measures.forEach((m) => ms.push({ t: t.name, m })));
+      if (!ms.length) return F('V1', 'Measures are defined in the model', 'fail', 'Major', 'No explicit measures: users must aggregate raw columns');
+      const empty = ms.filter((x) => !x.m.expression.trim()).map((x) => x.t + '.' + x.m.name);
+      return F('V1', 'Measures are defined in the model', empty.length ? 'fail' : 'pass', 'Major', empty.length ? empty.length + ' measure(s) have no DAX definition: ' + empty.slice(0, 5).join(', ') : ms.length + ' measures, all with a definition');
+    },
+    V2: (f) => {
+      const seen = new Map(), dup = [];
+      visibleTables(f).forEach((t) => t.measures.forEach((m) => {
+        const e = m.expression.replace(/\s+/g, '').toLowerCase();
+        if (m.hidden || !e) return;
+        if (seen.has(e)) dup.push(seen.get(e) + ' = ' + t.name + '.' + m.name); else seen.set(e, t.name + '.' + m.name);
+      }));
+      return F('V2', 'No two visible measures share identical DAX', dup.length ? 'fail' : 'pass', 'Minor', dup.length ? dup.length + " measure(s) repeat another measure's DAX: " + dup.slice(0, 5).join('; ') : 'OK');
+    }
+  };
+
+  /* ---------- 4. route, score, next step ---------- */
+  function assess(fact, cfgIn) {
+    const cfg = Object.assign({}, DEFAULT_CFG, cfgIn || {});
+    const facts = readFacts(fact, cfg);
+    if (facts.domain) {
+      const d = Object.keys(cfg.domains).find((k) => k.toLowerCase() === facts.domain.value.toLowerCase());
+      if (d) Object.assign(cfg, cfg.domains[d]);
+    }
+    const path = facts.isDataProduct ? 'thorough' : 'normal';
+    const ids = path === 'thorough' ? RULE_ORDER : RULE_ORDER.filter((r) => cfg.normalRules.includes(r));
+    const findings = ids.map((id) => RULE_FUNCS[id](fact, cfg, facts));
+    const objects = []; findings.forEach((f) => f.objects.forEach((o) => objects.push(o)));
+    const coverage = {};
+    ['table', 'measure', 'column'].forEach((k) => {
+      const c = objects.filter((o) => o.kind === k && o.status === 'Complete').length;
+      const m = objects.filter((o) => o.kind === k && o.status === 'Missing').length;
+      coverage[k] = c + m === 0 ? null : c / (c + m);
+    });
+    const known = Object.keys(coverage).map((k) => coverage[k]).filter((v) => v !== null);
+    const fails = findings.filter((f) => f.result === 'fail');
+    const majorOutside = fails.filter((f) => f.severity === 'Major' && !f.coverageRule);
+    const minor = fails.filter((f) => f.severity === 'Minor');
+    const anyMissing = objects.some((o) => o.status === 'Missing');
+    const pct = (v) => Math.round(v * 100) + '%';
+    const lbl = (f) => f.id + ' failed (' + f.title.charAt(0).toLowerCase() + f.title.slice(1) + ')';
+    let band, why;
+    if (!objects.length || !known.length) { band = 'Poor'; why = ['nothing could be assessed for descriptions']; }
+    else if (path === 'normal') {
+      const low = Math.min.apply(null, known);
+      if (majorOutside.length || low < cfg.lower) {
+        band = 'Poor';
+        why = majorOutside.map(lbl).concat(low < cfg.lower ? ['lowest coverage ' + pct(low) + ' is below ' + pct(cfg.lower)] : []);
+      } else if (low >= cfg.upper) { band = 'Good'; why = ['no Major rule failed and all coverage is at or above ' + pct(cfg.upper)]; }
+      else { band = 'Middle'; why = ['lowest coverage ' + pct(low) + ' is between ' + pct(cfg.lower) + ' and ' + pct(cfg.upper)]; }
+    } else {
+      const majorAll = fails.filter((f) => f.severity === 'Major');
+      if (majorAll.length || anyMissing) { band = 'Poor'; why = majorOutside.map(lbl).concat(anyMissing ? ['at least one object is missing a description'] : []); }
+      else if (minor.length) { band = 'Middle'; why = minor.map((f) => 'open Minor finding ' + f.id + ' keeps a data product at Middle'); }
+      else { band = 'Good'; why = ['no Major or Minor rule failed and every object is complete']; }
+    }
+    const ownerFailed = fails.some((f) => f.id === 'O1');
+    let nextStep, blockedReason = '';
+    if (ownerFailed) { nextStep = 'blocked'; blockedReason = 'no usable owner tag'; }
+    else if (band === 'Good') nextStep = 'none';
+    else if (facts.skipAsk && band === 'Middle') nextStep = 'none';
+    else nextStep = band === 'Poor' ? 'draft' : 'ask_owner';
+    return { path, ruleCount: ids.length, findings, coverage, band, why, nextStep, blockedReason, objects, facts, cfg };
+  }
+
+  function toMarkdown(res, fact) {
+    const pct = (v) => (v === null ? 'n/a' : Math.round(v * 100) + '%');
+    const tag = (t) => (t ? t.value : 'not found');
+    const L = ['# Semantic model check: ' + fact.name, '',
+      'Grade: ' + res.band + ' (' + (res.path === 'thorough' ? 'strict check for a data product' : 'standard check') + ', ' + res.ruleCount + ' rules)',
+      'Next step: ' + res.nextStep + (res.blockedReason ? ' (' + res.blockedReason + ')' : ''),
+      'Why: ' + res.why.join('; '),
+      'Coverage: tables ' + pct(res.coverage.table) + ', measures ' + pct(res.coverage.measure) + ', columns ' + pct(res.coverage.column),
+      'Read from the files: owner ' + tag(res.facts.owner) + ', steward ' + tag(res.facts.steward) + ', domain ' + tag(res.facts.domain) + ', sensitivity label ' + tag(res.facts.label) + ', data_product ' + tag(res.facts.dataProduct), ''];
+    [['Major problems', (f) => f.result === 'fail' && f.severity === 'Major'], ['Minor problems', (f) => f.result === 'fail' && f.severity === 'Minor']].forEach(([h, fn]) => {
+      const rows = res.findings.filter(fn);
+      if (rows.length) { L.push(h + ':'); rows.forEach((f) => L.push('- ' + f.id + ' (' + f.check + '): ' + f.title + '. ' + f.reason)); L.push(''); }
+    });
+    const miss = res.objects.filter((o) => o.status === 'Missing');
+    if (miss.length) { L.push('Descriptions to write (' + miss.length + '):'); miss.forEach((o) => L.push('- ' + o.kind + ' ' + (o.kind === 'table' ? '' : o.table + '.') + o.name + ': ' + o.reason)); }
+    return L.join('\n');
+  }
+
+  root.PBIA = { DEFAULT_CFG, TAG_LABEL, SYSTEM_TAG, parseTmdl, tmdlToTmsl, loadModels, collectTmsl, assess, toMarkdown, placeholderReason };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+/* =====================================================================
+   Page: reading the dropped folder and showing the result.
+   ===================================================================== */
+(function () {
+  const A = window.PBIA;
+  const $ = (id) => document.getElementById(id);
+  const out = $('result'), msg = $('msg'), drop = $('drop');
+  const state = { models: [], sel: 0, filter: 'All' };
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function say(t) { if (t) { msg.textContent = t; msg.hidden = false; } else { msg.hidden = true; msg.textContent = ''; } }
+
+  const SAMPLE = { name: 'Retail sample', model: {
+    annotations: [{ name: 'Owner', value: 'priya.nair@company.com' }, { name: 'Domain', value: 'Sales' }, { name: 'SensitivityLabel', value: 'Internal' }, { name: 'data_product', value: '0' }, { name: 'PBI_QueryOrder', value: '["Sales","Customer","Calendar"]' }],
+    tables: [
+      { name: 'Sales', description: 'One row per order line. Source: ERP order export, refreshed nightly.',
+        columns: [{ name: 'Amount', description: 'Net amount in USD after discounts.' }, { name: 'CustomerKey' }, { name: 'OrderDate', description: 'Date the order was placed.' }, { name: 'Margin', description: 'TBD' }],
+        measures: [{ name: 'Total Sales', expression: 'SUM(Sales[Amount])', description: 'Sum of net amount across all visible order lines.' }, { name: 'Total Again', expression: 'SUM(Sales[Amount])' }] },
+      { name: 'Customer', description: 'Customer', columns: [{ name: 'CustomerKey', isKey: true, isHidden: true }, { name: 'Region' }], measures: [] },
+      { name: 'Calendar', description: 'Calendar table, one row per day, 2018 to 2030.', columns: [{ name: 'Date', isKey: true }, { name: 'Year' }], measures: [] }
+    ],
+    relationships: [
+      { fromTable: 'Sales', fromColumn: 'CustomerKey', toTable: 'Customer', toColumn: 'CustomerKey' },
+      { fromTable: 'Sales', fromColumn: 'OrderDate', toTable: 'Calendar', toColumn: 'Date' }
+    ]
+  } };
+
+  function run(isNewLoad) {
+    if (!state.models.length) return;
+    const fact = A.collectTmsl(state.models[state.sel].tmsl);
+    render(A.assess(fact), fact, isNewLoad);
+  }
+
+  /* ---------- reading files ---------- */
+  function walk(entry, path, acc) {
+    return new Promise(function (resolve) {
+      if (entry.isFile) { entry.file(function (f) { acc.push({ path: path + f.name, file: f }); resolve(); }, function () { resolve(); }); }
+      else if (entry.isDirectory) {
+        const rd = entry.createReader(); let all = [];
+        (function more() { rd.readEntries(function (es) {
+          if (!es.length) { Promise.all(all.map(function (e) { return walk(e, path + entry.name + '/', acc); })).then(resolve); }
+          else { all = all.concat([].slice.call(es)); more(); }
+        }, function () { resolve(); }); })();
+      } else resolve();
+    });
+  }
+
+  function handle(items) {
+    say('');
+    const jobs = items.map(function (it) {
+      if (/\.(tmdl|bim)$/i.test(it.path) && it.file.size < 30e6) return it.file.text().then(function (t) { return { path: it.path, text: t }; });
+      return Promise.resolve({ path: it.path, text: '', skip: true });
+    });
+    Promise.all(jobs).then(function (fs) {
+      const models = A.loadModels(fs.filter(function (f) { return !f.skip; }));
+      if (!models.length) {
+        out.replaceChildren();
+        if (fs.some(function (f) { return /\.pbix$/i.test(f.path); })) say('This page reads .pbip project folders. In Power BI Desktop choose File, then Save as, then Power BI Project (.pbip), and choose that folder here.');
+        else say('No model found. Choose the .pbip project folder, or the folder that ends in .SemanticModel.');
+        return;
+      }
+      state.models = models; state.sel = 0; state.filter = 'All';
+      run(true);
+    }).catch(function () { say('Could not read that folder. Try again with the .pbip project folder.'); });
+  }
+
+  $('pickFolder').onclick = function () { $('folderIn').click(); };
+  $('folderIn').onchange = function (e) {
+    handle([].slice.call(e.target.files).map(function (f) { return { path: f.webkitRelativePath || f.name, file: f }; }));
+    e.target.value = '';
+  };
+  $('sample').onclick = function () { say(''); state.models = [{ label: SAMPLE.name, tmsl: SAMPLE }]; state.sel = 0; state.filter = 'All'; run(true); };
+  ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) {
+    const items = e.dataTransfer && e.dataTransfer.items, acc = [];
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      const entries = [].slice.call(items).map(function (i) { return i.webkitGetAsEntry(); }).filter(Boolean);
+      Promise.all(entries.map(function (en) { return walk(en, '', acc); })).then(function () { handle(acc); });
+    } else if (e.dataTransfer && e.dataTransfer.files) {
+      handle([].slice.call(e.dataTransfer.files).map(function (f) { return { path: f.name, file: f }; }));
+    }
+  });
+
+  /* ---------- result ---------- */
+  const WORD = { Poor: ['Needs work', 'bad'], Middle: ['Partly ready', 'warn'], Good: ['Ready', 'ok'] };
+  const NEXT = {
+    draft: 'Draft the missing descriptions and send them to the owner to confirm.',
+    ask_owner: 'Ask the owner to close the remaining gaps.',
+    none: 'Nothing to do now. Check again after the model changes.',
+    blocked: 'Blocked. Nobody can review a draft until the model has an owner tag.'
+  };
+  const pctText = (v) => (v === null ? 'n/a' : Math.round(v * 100) + '%');
+
+  function covRow(label, v, thorough, cfg) {
+    const row = el('div', 'covrow'), top = el('div', 'covtop');
+    top.appendChild(el('span', null, label)); top.appendChild(el('span', 'n', pctText(v))); row.appendChild(top);
+    const g = el('div', 'gauge' + (thorough ? ' flat' : '')); g.setAttribute('role', 'img'); g.setAttribute('aria-label', label + ' coverage ' + pctText(v));
+    const fill = el('div', 'fill'); fill.style.width = ((v || 0) * 100) + '%';
+    fill.style.background = v === null ? 'var(--track)' : thorough ? (v === 1 ? 'var(--good)' : 'var(--bad)') : v < cfg.lower ? 'var(--bad)' : v >= cfg.upper ? 'var(--good)' : 'var(--warn)';
+    g.appendChild(fill);
+    if (!thorough) [cfg.lower, cfg.upper].forEach(function (t) { const k = el('div', 'tick'); k.style.left = (t * 100) + '%'; k.appendChild(el('span', null, Math.round(t * 100) + '%')); g.appendChild(k); });
+    row.appendChild(g);
+    return row;
+  }
+
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 500);
+  }
+
+  function render(res, fact, isNewLoad) {
+    out.replaceChildren();
+    const thorough = res.path === 'thorough', w = WORD[res.band], cfg = res.cfg;
+    const cert = el('section', 'cert'); cert.tabIndex = -1;
+
+    if (state.models.length > 1) {
+      const p = el('p', 'pick'); p.appendChild(el('label', null, 'Model in this upload'));
+      const s = el('select'); s.setAttribute('aria-label', 'Model in this upload');
+      state.models.forEach(function (m, i) { const o = el('option', null, m.label); o.value = i; if (i === state.sel) o.selected = true; s.appendChild(o); });
+      s.onchange = function () { state.sel = +s.value; state.filter = 'All'; run(false); };
+      p.appendChild(s); cert.appendChild(p);
+    }
+    cert.appendChild(el('p', 'kicker', fact.name + ': ' + (thorough ? 'strict check for a data product' : 'standard check') + ', ' + res.ruleCount + ' rules'));
+    cert.appendChild(el('h2', 'verdict ' + w[1], w[0]));
+    cert.appendChild(el('p', 'kicker', 'Grade: ' + res.band));
+    cert.appendChild(el('p', 'next', NEXT[res.nextStep]));
+    cert.appendChild(el('p', 'why', 'Why: ' + res.why.join('; ') + '.'));
+
+    /* what was read from the files */
+    cert.appendChild(el('h3', null, 'Read from the project files'));
+    const dl = el('dl', 'found');
+    function item(label, tag, fallback) {
+      dl.appendChild(el('dt', null, label));
+      const dd = el('dd', tag ? null : 'none');
+      if (tag) { dd.appendChild(document.createTextNode(tag.value || '(empty)')); dd.appendChild(el('span', 'src', tag.where)); }
+      else dd.textContent = fallback || 'not found';
+      dl.appendChild(dd);
+    }
+    const f = res.facts;
+    item('Owner', f.owner); item('Steward', f.steward); item('Domain', f.domain); item('Sensitivity label', f.label);
+    dl.appendChild(el('dt', null, 'Check applied'));
+    const dd = el('dd', null, thorough ? 'Strict check: ' + f.routeReason : 'Standard check: ' + f.routeReason); dl.appendChild(dd);
+    cert.appendChild(dl);
+    const shown = fact.tags.filter(function (t) { return !A.SYSTEM_TAG.test(t.key); });
+    const td = el('details'); td.appendChild(el('summary', null, 'All tags found in the model (' + shown.length + ')'));
+    if (!shown.length) td.appendChild(el('p', 'note', 'No annotations were found. Add an Owner annotation to the model to clear the ownership rule.'));
+    else { const ul = el('ul'); ul.style.cssText = 'margin:10px 0 0;padding-left:20px;color:var(--ink-2);font-size:14px'; shown.forEach(function (t) { ul.appendChild(el('li', null, t.key + ' = ' + t.value + (t.scope === 'table' ? ' (table ' + t.table + ')' : ' (model)'))); }); td.appendChild(ul); }
+    cert.appendChild(td);
+
+    cert.appendChild(el('h3', null, 'Description coverage'));
+    cert.appendChild(el('p', 'lead', thorough
+      ? 'Strict check: every visible table, measure and column needs a real description to be Ready.'
+      : 'Share of visible objects with a real description. Below ' + Math.round(cfg.lower * 100) + '% is Poor. ' + Math.round(cfg.upper * 100) + '% or more can be Good. The grade uses the lowest of the three.'));
+    cert.appendChild(covRow('Tables', res.coverage.table, thorough, cfg));
+    cert.appendChild(covRow('Measures', res.coverage.measure, thorough, cfg));
+    cert.appendChild(covRow('Columns', res.coverage.column, thorough, cfg));
+
+    /* findings */
+    cert.appendChild(el('h3', null, 'What the checks found'));
+    const rows = [];
+    res.findings.forEach(function (x) { if (x.result === 'fail') rows.push({ lvl: x.severity, cls: x.severity === 'Major' ? 'High' : 'Medium', f: x }); });
+    rows.sort(function (a, b) { return (a.lvl === 'Major' ? 0 : 1) - (b.lvl === 'Major' ? 0 : 1); });
+    const fl = el('div', 'filters'), body = el('tbody');
+    function fillRows() {
+      body.replaceChildren();
+      rows.filter(function (r) { return state.filter === 'All' || r.lvl === state.filter; }).forEach(function (r) {
+        const tr = el('tr');
+        tr.appendChild(el('td', 'sev ' + r.cls, r.lvl)); tr.appendChild(el('td', null, r.f.check)); tr.appendChild(el('td', null, r.f.id + ': ' + r.f.title));
+        tr.appendChild(el('td', null, r.f.reason + (r.f.coverageRule ? ' (counted in coverage)' : '')));
+        body.appendChild(tr);
+      });
+      if (!body.children.length) { const tr0 = el('tr'), td0 = el('td', null, 'Nothing at this level.'); td0.colSpan = 4; tr0.appendChild(td0); body.appendChild(tr0); }
+    }
+    ['All', 'Major', 'Minor'].forEach(function (lvl) {
+      const n = lvl === 'All' ? rows.length : rows.filter(function (r) { return r.lvl === lvl; }).length;
+      if (lvl !== 'All' && !n) return;
+      const b = el('button', null, lvl + ' (' + n + ')'); b.type = 'button'; b.setAttribute('aria-pressed', lvl === state.filter ? 'true' : 'false');
+      b.onclick = function () { state.filter = lvl; [].slice.call(fl.children).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); fillRows(); };
+      fl.appendChild(b);
+    });
+    cert.appendChild(el('p', 'lead', 'Major problems can set the grade to Poor. ' + (thorough ? 'Any open minor problem keeps a data product at Partly ready.' : 'Minor problems are reported only on the standard check.')));
+    cert.appendChild(fl);
+    const sw = el('div', 'scroll'), tb = el('table'), th = el('thead'), htr = el('tr');
+    ['Level', 'Check', 'Rule', 'Detail'].forEach(function (x) { htr.appendChild(el('th', null, x)); });
+    th.appendChild(htr); tb.appendChild(th); tb.appendChild(body); sw.appendChild(tb); cert.appendChild(sw); fillRows();
+
+    const passed = res.findings.filter(function (x) { return x.result === 'pass' || x.result === 'not_applicable'; });
+    const pd = el('details'); pd.appendChild(el('summary', null, 'Rules that passed or did not apply (' + passed.length + ')'));
+    const pl = el('ul'); pl.style.cssText = 'margin:10px 0 0;padding-left:20px;color:var(--ink-2);font-size:14px';
+    passed.forEach(function (x) { pl.appendChild(el('li', null, x.id + ' (' + x.check + '): ' + x.title + '. ' + x.reason)); });
+    pd.appendChild(pl); cert.appendChild(pd);
+
+    /* worklist */
+    const missing = res.objects.filter(function (o) { return o.status === 'Missing'; });
+    cert.appendChild(el('h3', null, 'Descriptions to write (' + missing.length + ')'));
+    if (!missing.length) cert.appendChild(el('p', 'lead', 'Nothing missing.'));
+    else {
+      const wsc = el('div', 'scroll tall'), wt = el('table'), wh = el('thead'), whr = el('tr'), wb = el('tbody');
+      ['Kind', 'Table', 'Name', 'Problem'].forEach(function (x) { whr.appendChild(el('th', null, x)); });
+      wh.appendChild(whr); wt.appendChild(wh);
+      missing.forEach(function (o) { const tr = el('tr'); tr.appendChild(el('td', null, o.kind)); tr.appendChild(el('td', null, o.kind === 'table' ? '' : o.table)); tr.appendChild(el('td', null, o.name)); tr.appendChild(el('td', null, o.reason)); wb.appendChild(tr); });
+      wt.appendChild(wb); wsc.appendChild(wt); cert.appendChild(wsc);
+    }
+
+    /* actions */
+    const act = el('div', 'row'); act.style.marginTop = '20px';
+    const ta = el('textarea'); ta.readOnly = true; ta.value = A.toMarkdown(res, fact); ta.hidden = true; ta.setAttribute('aria-label', 'Report as text');
+    const show = el('button', null, 'Show report as text'); show.type = 'button';
+    show.onclick = function () { ta.hidden = !ta.hidden; show.textContent = ta.hidden ? 'Show report as text' : 'Hide report text'; if (!ta.hidden) { ta.focus(); ta.select(); } };
+    const cp = el('button', null, 'Copy report'); cp.type = 'button';
+    cp.onclick = function () {
+      function flash(t) { cp.textContent = t; setTimeout(function () { cp.textContent = 'Copy report'; }, 1800); }
+      try { navigator.clipboard.writeText(ta.value).then(function () { flash('Copied'); }, function () { ta.hidden = false; ta.focus(); ta.select(); flash('Select and copy'); }); }
+      catch (e) { ta.hidden = false; ta.focus(); ta.select(); flash('Select and copy'); }
+    };
+    act.appendChild(show); act.appendChild(cp);
+    if (missing.length) {
+      const dlb = el('button', 'primary', 'Download worklist (CSV)'); dlb.type = 'button';
+      dlb.onclick = function () {
+        const q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+        const lines = [['kind', 'table', 'name', 'problem', 'current text', 'owner-confirmed description']].concat(missing.map(function (o) { return [o.kind, o.table, o.name, o.reason, o.text, '']; }));
+        download(fact.name.replace(/[^\w.-]+/g, '_') + '-worklist.csv', lines.map(function (r) { return r.map(q).join(','); }).join('\n'));
+      };
+      act.appendChild(dlb);
+    }
+    cert.appendChild(act); cert.appendChild(ta);
+
+    /* how it works */
+    const how = el('details', 'how'); how.appendChild(el('summary', null, 'How the grade is set'));
+    [['Six checks.', ' Description, Keys and grain, Relationships, Ownership, Tags and Definitions. Each rule passes or fails and is marked Major or Minor.'],
+     ['Standard check', ' (any model without data_product = 1) runs five rules: table, measure and column descriptions, the Owner tag, and the required tags (Domain and Sensitivity label). Poor if the owner or required-tag rule fails, or the lowest coverage is below ' + Math.round(cfg.lower * 100) + '%. Good if none fail and the lowest coverage is ' + Math.round(cfg.upper * 100) + '% or more. Otherwise Middle. Minor findings are reported only.'],
+     ['Strict check', ' (data_product = 1) runs all thirteen rules. Poor if any Major rule fails or any object lacks a description. Good only if no Major or Minor rule fails. Otherwise Middle.'],
+     ['A real description', ' is not empty, not a placeholder such as TBD, does not just repeat the name, and is at least 15 characters for tables and measures or 8 for columns. Hidden objects and obvious columns such as Date or Year are not counted.'],
+     ['Next step:', ' Poor means draft, Middle means ask the owner, Good means nothing. A model with no usable Owner tag is blocked, whatever the grade.']
+    ].forEach(function (x) { const p = el('p'); p.appendChild(el('strong', null, x[0])); p.appendChild(document.createTextNode(x[1])); how.appendChild(p); });
+    cert.appendChild(how);
+
+    cert.appendChild(el('p', 'limits', 'This checks that descriptions and tags exist and look real. It cannot tell whether they are accurate, it does not look at data values, and it cannot confirm that the owner is still with the company, because there is no directory to ask. Nothing is read from the Power BI service.'));
+    out.appendChild(cert);
+    if (isNewLoad) {
+      const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cert.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); cert.focus({ preventScroll: true });
+    }
+  }
+
+  window.PBIAUI = { handle: handle };
+})();
+</script>
+</body>
+</html>
